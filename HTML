@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>My Video Website</title>
+  <title>add video</title>
   <style>
     body {
       background: #111;
