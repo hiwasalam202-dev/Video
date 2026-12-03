@@ -71,3 +71,9 @@
 
 </body>
 </html>
+<button onclick="saveChanges()">Save Changes</<script>
+function saveChanges() {
+    localStorage.setItem("websiteSaved", "true");
+    alert("Changes saved successfully!");
+}
+</script>
