@@ -1,0 +1,73 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Video Website</title>
+
+  <style>
+    body {
+      background: #101010;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 40px 15px;
+    }
+
+    h1 {
+      font-size: 32px;
+    }
+
+    p {
+      color: #aaa;
+    }
+
+    video {
+      width: 100%;
+      max-width: 850px;
+      border-radius: 12px;
+      margin-top: 25px;
+    }
+
+    input {
+      margin: 25px;
+      padding: 12px;
+      background: #222;
+      color: white;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>My Video Website</h1>
+  <p>Choose a video from your device</p>
+
+  <input
+    type="file"
+    accept="video/*"
+    id="videoInput"
+  >
+
+  <br>
+
+  <video id="player" controls playsinline></video>
+
+  <script>
+    const input = document.getElementById("videoInput");
+    const player = document.getElementById("player");
+
+    input.addEventListener("change", function() {
+      const file = this.files[0];
+
+      if (file) {
+        player.src = URL.createObjectURL(file);
+        player.play();
+      }
+    });
+  </script>
+
+</body>
+</html>
