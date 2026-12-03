@@ -26,26 +26,7 @@
 </head>
 <body>
 
-  <h1>My Video Website</h1>
-  <p>Choose a video to watch</p>
-
-  <input type="file" accept="video/*"
-    onchange="playVideo(event)">
-
-  <br>
-
-  <video id="player" controls></video>
-
-  <script>
-    function playVideo(event) {
-      const file = event.target.files[0];
-      if (file) {
-        const video = document.getElementById("player");
-        video.src = URL.createObjectURL(file);
-        video.play();
-      }
-    }
-  </script>
+  https://youtu.be/dE0ItwW5Beg?feature=shared
 
 </body>
 </html>
