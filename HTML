@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Video Website</title>
+  <style>
+    body {
+      background: #111;
+      color: white;
+      font-family: Arial;
+      text-align: center;
+      padding: 30px;
+    }
+
+    video {
+      width: 90%;
+      max-width: 700px;
+      margin-top: 20px;
+      border-radius: 12px;
+    }
+
+    button, input {
+      margin: 12px;
+      padding: 12px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>My Video Website</h1>
+
+  <input type="file" id="videoInput" accept="video/*">
+
+  <br>
+
+  <video id="videoPlayer" controls></video>
+
+  <br>
+
+  <button onclick="saveVideo()">Save Video</button>
+
+  <p id="status"></p>
+
+  <script>
+    const input = document.getElementById("videoInput");
+    const player = document.getElementById("videoPlayer");
+    const status = document.getElementById("status");
+
+    let selectedVideo = null;
+    let videoURL = null;
+
+    // Store videos in browser storage
+    const dbRequest = indexedDB.open("MyVideoWebsite", 1);
+
+    dbRequest.onupgradeneeded = function(event) {
+      const db = event.target.result;
+      db.createObjectStore("videos");
+    };
+
+    dbRequest.onsuccess = function(event) {
+      const db = event.target.result;
+
+      const transaction = db.transaction("videos", "readonly");
+      const request = transaction.objectStore("videos").get("myVideo");
+
+      request.onsuccess = function() {
+        if (request.result) {
+          showVideo(request.result);
+          status.textContent = "Saved video loaded!";
+        }
+      };
+    };
+
+    input.onchange = function() {
+      selectedVideo = input.files[0];
+
+      if (selectedVideo) {
+        showVideo(selectedVideo);
+        status.textContent = "Video ready to save!";
+      }
+    };
+
+    function showVideo(file) {
+      if (videoURL) URL.revokeObjectURL(videoURL);
+
+      videoURL = URL.createObjectURL(file);
+      player.src = videoURL;
+    }
+
+    function saveVideo() {
+      if (!selectedVideo) {
+        status.textContent = "Choose a video first!";
+        return;
+      }
+
+      const request = indexedDB.open("MyVideoWebsite", 1);
+
+      request.onsuccess = function(event) {
+        const db = event.target.result;
+
+        const transaction = db.transaction("videos", "readwrite");
+
+        transaction.objectStore("videos").put(
+          selectedVideo, "myVideo"
+        );
+
+        transaction.oncomplete = function() {
+          status.textContent = "Video saved successfully!";
+        };
+
+        transaction.onerror = function() {
+          status.textContent = "Couldn't save video. Try a smaller file.";
+        };
+      };
+    }
+  </script>
+
+</body>
+</html>
