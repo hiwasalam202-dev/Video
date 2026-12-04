@@ -1,0 +1,907 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moments</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #123b2b;
+  color: #f2f5ef;
+  font-family: Arial, sans-serif;
+  min-height: 100vh;
+}
+
+button, input, textarea { font: inherit; }
+
+button {
+  cursor: pointer;
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 17px;
+  background: #d4e3d2;
+  color: #123b2b;
+  font-weight: bold;
+}
+
+button:disabled { opacity: .5; }
+
+input, textarea {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #52735e;
+  border-radius: 12px;
+  background: #1b4935;
+  color: white;
+  outline: none;
+  margin: 6px 0 13px;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #b7c9ba;
+}
+
+textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+header {
+  padding: 23px 20px;
+  border-bottom: 1px solid #365c46;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 900px;
+  margin: auto;
+}
+
+.logo {
+  font-size: 27px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.muted { color: #b7c9ba; }
+
+main {
+  max-width: 700px;
+  margin: 25px auto;
+  padding: 0 15px 50px;
+}
+
+.card {
+  background: #1b4935;
+  border: 1px solid #52735e;
+  padding: 20px;
+  border-radius: 17px;
+  margin-bottom: 18px;
+}
+
+h2 { margin-top: 0; }
+
+.hidden { display: none !important; }
+
+.auth {
+  max-width: 420px;
+  margin: 65px auto;
+  padding: 20px;
+}
+
+.auth .card { padding: 25px; }
+
+.auth button { width: 100%; }
+
+.auth-switch {
+  background: transparent;
+  color: #d4e3d2;
+  margin-top: 12px;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 5px 0 20px;
+}
+
+.tabs button {
+  flex: 1;
+  min-width: 75px;
+  background: #204b38;
+  color: white;
+  border: 1px solid #78927e;
+}
+
+.tabs button.active {
+  background: #d4e3d2;
+  color: #123b2b;
+}
+
+.post {
+  padding: 0;
+  overflow: hidden;
+}
+
+.post-info { padding: 16px; }
+
+.post img, .post video {
+  width: 100%;
+  max-height: 550px;
+  object-fit: contain;
+  background: #102e22;
+  display: block;
+}
+
+.post small { color: #b7c9ba; }
+
+.profile-avatar {
+  width: 75px;
+  height: 75px;
+  background: #d4e3d2;
+  color: #123b2b;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.result, .request {
+  padding: 13px 0;
+  border-bottom: 1px solid #52735e;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.result:last-child, .request:last-child {
+  border-bottom: 0;
+}
+
+.result button, .request button {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.status {
+  color: #d4e3d2;
+  font-size: 14px;
+  min-height: 20px;
+  margin: 10px 0;
+  white-space: pre-wrap;
+}
+
+.danger {
+  background: #693b35;
+  color: white;
+}
+
+@media(max-width: 500px) {
+  .auth { margin-top: 30px; }
+  header { padding: 18px 15px; }
+  .logo { font-size: 24px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">moments.</div>
+  <button id="logoutBtn" class="hidden">Log out</button>
+</header>
+
+<!-- AUTHENTICATION -->
+<section id="authSection" class="auth">
+  <div class="card">
+    <h2 id="authTitle">Welcome to Moments</h2>
+    <p class="muted" id="authDescription">
+      A private place for your memories.
+    </p>
+
+    <div id="signupFields" class="hidden">
+      <label>Display name</label>
+      <input id="displayName" placeholder="Your name" maxlength="40">
+
+      <label>Username</label>
+      <input id="username" placeholder="username" maxlength="20">
+    </div>
+
+    <label>Email</label>
+    <input id="email" type="email" placeholder="you@example.com">
+
+    <label>Password</label>
+    <input id="password" type="password"
+      placeholder="At least 8 characters">
+
+    <button id="authBtn">Log in</button>
+    <button id="switchAuth" class="auth-switch">
+      Don't have an account? Sign up
+    </button>
+
+    <div id="authMessage" class="status"></div>
+  </div>
+</section>
+
+<!-- APPLICATION -->
+<main id="appSection" class="hidden">
+
+  <div class="tabs">
+    <button class="active" data-tab="feed">Feed</button>
+    <button data-tab="friends">Friends</button>
+    <button data-tab="upload">Share</button>
+    <button data-tab="profile">Profile</button>
+  </div>
+
+  <!-- FEED -->
+  <section id="feedPage">
+    <h2>Friends' moments</h2>
+    <p class="muted">Memories shared with your friends.</p>
+    <div id="feedList">
+      <div class="card">Loading moments...</div>
+    </div>
+  </section>
+
+  <!-- FRIENDS -->
+  <section id="friendsPage" class="hidden">
+    <h2>Find friends</h2>
+    <div class="card">
+      <input id="friendSearch"
+        placeholder="Search by username...">
+      <div id="searchResults"></div>
+    </div>
+
+    <h2>Friend requests</h2>
+    <div class="card" id="requestsList">
+      Loading...
+    </div>
+
+    <h2>Your friends</h2>
+    <div class="card" id="friendsList">
+      Loading...
+    </div>
+  </section>
+
+  <!-- UPLOAD -->
+  <section id="uploadPage" class="hidden">
+    <h2>Share a moment</h2>
+    <div class="card">
+      <label>Choose a photo or video</label>
+      <input id="mediaFile" type="file"
+        accept="image/*,video/mp4,video/webm,video/quicktime">
+
+      <label>Caption</label>
+      <textarea id="caption"
+        placeholder="Write something about this moment..."
+        maxlength="1000"></textarea>
+
+      <button id="uploadBtn">Share with friends</button>
+      <div id="uploadMessage" class="status"></div>
+    </div>
+  </section>
+
+  <!-- PROFILE -->
+  <section id="profilePage" class="hidden">
+    <h2>Your profile</h2>
+    <div class="card">
+      <div class="profile-avatar" id="avatar">M</div>
+      <h2 id="profileName">Loading...</h2>
+      <p class="muted" id="profileUsername"></p>
+
+      <label>Change display name</label>
+      <input id="newDisplayName" maxlength="40">
+      <button id="saveProfile">Save changes</button>
+      <div id="profileMessage" class="status"></div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ===================================
+// MOMENTS CONNECTION
+// ===================================
+
+const SUPABASE_URL =
+  "https://wcpdckcfchxweirjfnnn.supabase.co";
+
+const SUPABASE_KEY =
+  "PASTE_YOUR_SB_PUBLISHABLE_KEY_HERE";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// ===================================
+// ELEMENTS AND STATE
+// ===================================
+
+const $ = id => document.getElementById(id);
+
+let user = null;
+let profile = null;
+let signupMode = false;
+let searchTimer = null;
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function message(id, text) {
+  $(id).textContent = text;
+}
+
+function showPage(tab) {
+  ["feed", "friends", "upload", "profile"].forEach(name => {
+    $(name + "Page").classList.toggle("hidden", name !== tab);
+  });
+
+  document.querySelectorAll("[data-tab]").forEach(button => {
+    button.classList.toggle("active", button.dataset.tab === tab);
+  });
+
+  if (tab === "feed") loadFeed();
+  if (tab === "friends") loadFriends();
+  if (tab === "profile") loadProfile();
+}
+
+document.querySelectorAll("[data-tab]").forEach(button => {
+  button.addEventListener("click", () => showPage(button.dataset.tab));
+});
+
+// ===================================
+// LOGIN AND SIGNUP
+// ===================================
+
+function setAuthMode(signup) {
+  signupMode = signup;
+
+  $("signupFields").classList.toggle("hidden", !signup);
+
+  $("authTitle").textContent =
+    signup ? "Create your account" : "Welcome to Moments";
+
+  $("authDescription").textContent =
+    signup ? "Start sharing memories with friends." :
+    "A private place for your memories.";
+
+  $("authBtn").textContent = signup ? "Create account" : "Log in";
+
+  $("switchAuth").textContent = signup ?
+    "Already have an account? Log in" :
+    "Don't have an account? Sign up";
+
+  message("authMessage", "");
+}
+
+$("switchAuth").addEventListener("click", () => {
+  setAuthMode(!signupMode);
+});
+
+$("authBtn").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if (!email || !password) {
+    return message("authMessage", "Enter your email and password.");
+  }
+
+  $("authBtn").disabled = true;
+  message("authMessage", "Please wait...");
+
+  try {
+    if (signupMode) {
+      const username = $("username").value.trim().toLowerCase();
+      const displayName = $("displayName").value.trim();
+
+      if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+        throw new Error(
+          "Username must be 3–20 characters using lowercase letters, numbers or underscores."
+        );
+      }
+
+      if (!displayName || displayName.length > 40) {
+        throw new Error("Enter a display name (maximum 40 characters).");
+      }
+
+      if (password.length < 8) {
+        throw new Error("Password must have at least 8 characters.");
+      }
+
+      const { data, error } = await db.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            username,
+            display_name: displayName
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.session) {
+        await startApp(data.session.user);
+      } else {
+        message(
+          "authMessage",
+          "Account created! Check your email for a confirmation link, then log in."
+        );
+      }
+
+    } else {
+      const { data, error } = await db.auth.signInWithPassword({
+        email,
+        password
+      });
+
+      if (error) throw error;
+
+      await startApp(data.user);
+    }
+
+  } catch (error) {
+    message("authMessage", error.message);
+  } finally {
+    $("authBtn").disabled = false;
+  }
+});
+
+// ===================================
+// START APPLICATION
+// ===================================
+
+async function startApp(currentUser) {
+  user = currentUser;
+
+  $("authSection").classList.add("hidden");
+  $("appSection").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+
+  const { data, error } = await db
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  if (error) {
+    message("authMessage", error.message);
+    return;
+  }
+
+  profile = data;
+  showPage("feed");
+}
+
+async function checkSession() {
+  const { data, error } = await db.auth.getSession();
+
+  if (error) {
+    message("authMessage", error.message);
+    return;
+  }
+
+  if (data.session) {
+    await startApp(data.session.user);
+  }
+}
+
+$("logoutBtn").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+
+  if (error) return alert(error.message);
+
+  user = null;
+  profile = null;
+
+  $("appSection").classList.add("hidden");
+  $("authSection").classList.remove("hidden");
+  $("logoutBtn").classList.add("hidden");
+  setAuthMode(false);
+});
+
+db.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT") {
+    user = null;
+    profile = null;
+    $("appSection").classList.add("hidden");
+    $("authSection").classList.remove("hidden");
+    $("logoutBtn").classList.add("hidden");
+  }
+});
+
+// ===================================
+// PROFILE
+// ===================================
+
+async function loadProfile() {
+  if (!profile) return;
+
+  $("profileName").textContent = profile.display_name;
+  $("profileUsername").textContent = "@" + profile.username;
+  $("avatar").textContent =
+    profile.display_name.charAt(0).toUpperCase();
+
+  $("newDisplayName").value = profile.display_name;
+}
+
+$("saveProfile").addEventListener("click", async () => {
+  const name = $("newDisplayName").value.trim();
+
+  if (!name || name.length > 40) {
+    return message("profileMessage", "Enter a valid display name.");
+  }
+
+  const { data, error } = await db
+    .from("profiles")
+    .update({ display_name: name })
+    .eq("id", user.id)
+    .select()
+    .single();
+
+  if (error) {
+    return message("profileMessage", error.message);
+  }
+
+  profile = data;
+  loadProfile();
+  message("profileMessage", "Profile updated!");
+});
+
+// ===================================
+// SEARCH FRIENDS
+// ===================================
+
+$("friendSearch").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+
+  searchTimer = setTimeout(searchFriends, 350);
+});
+
+async function searchFriends() {
+  const query = $("friendSearch").value.trim().toLowerCase();
+
+  if (query.length < 2) {
+    $("searchResults").textContent = "Type at least 2 characters.";
+    return;
+  }
+
+  $("searchResults").textContent = "Searching...";
+
+  const { data, error } = await db.rpc("search_profiles", {
+    search_text: query
+  });
+
+  if (error) {
+    $("searchResults").textContent = error.message;
+    return;
+  }
+
+  const people = data.filter(person => person.id !== user.id);
+
+  if (!people.length) {
+    $("searchResults").textContent = "No users found.";
+    return;
+  }
+
+  const { data: requests } = await db
+    .from("friend_requests")
+    .select("*")
+    .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`);
+
+  $("searchResults").innerHTML = "";
+
+  people.forEach(person => {
+    const existing = (requests || []).find(request =>
+      (request.sender_id === user.id &&
+       request.receiver_id === person.id) ||
+      (request.receiver_id === user.id &&
+       request.sender_id === person.id)
+    );
+
+    let buttonText = "Add friend";
+    let disabled = false;
+
+    if (existing?.status === "accepted") {
+      buttonText = "Friends";
+      disabled = true;
+    } else if (existing?.status === "pending") {
+      buttonText = existing.sender_id === user.id ?
+        "Requested" : "Respond to request";
+      disabled = true;
+    }
+
+    const div = document.createElement("div");
+    div.className = "result";
+
+    const name = document.createElement("span");
+    name.textContent = person.display_name + " · @" + person.username;
+
+    const button = document.createElement("button");
+    button.textContent = buttonText;
+    button.disabled = disabled;
+
+    button.addEventListener("click", () =>
+      sendRequest(person.id, button)
+    );
+
+    div.append(name, button);
+    $("searchResults").appendChild(div);
+  });
+}
+
+async function sendRequest(receiverId, button) {
+  button.disabled = true;
+
+  const { error } = await db.from("friend_requests").insert({
+    sender_id: user.id,
+    receiver_id: receiverId
+  });
+
+  if (error) {
+    alert(error.message);
+    button.disabled = false;
+    return;
+  }
+
+  button.textContent = "Requested";
+}
+
+// ===================================
+// FRIEND REQUESTS AND FRIENDS
+// ===================================
+
+async function loadFriends() {
+  const { data, error } = await db
+    .from("friend_requests")
+    .select("*")
+    .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    $("requestsList").textContent = error.message;
+    return;
+  }
+
+  const requests = data || [];
+  const incoming = requests.filter(r =>
+    r.receiver_id === user.id && r.status === "pending"
+  );
+
+  $("requestsList").innerHTML = "";
+
+  if (!incoming.length) {
+    $("requestsList").textContent = "No new friend requests.";
+  }
+
+  for (const request of incoming) {
+    const { data: sender } = await db
+      .from("profiles")
+      .select("username,display_name")
+      .eq("id", request.sender_id)
+      .single();
+
+    if (!sender) continue;
+
+    const div = document.createElement("div");
+    div.className = "request";
+
+    const name = document.createElement("span");
+    name.textContent =
+      sender.display_name + " · @" + sender.username;
+
+    const accept = document.createElement("button");
+    accept.textContent = "Accept";
+
+    const decline = document.createElement("button");
+    decline.textContent = "Decline";
+    decline.className = "danger";
+
+    accept.addEventListener("click", () =>
+      respondRequest(request.id, "accepted")
+    );
+
+    decline.addEventListener("click", () =>
+      respondRequest(request.id, "declined")
+    );
+
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.gap = "6px";
+    actions.append(accept, decline);
+
+    div.append(name, actions);
+    $("requestsList").appendChild(div);
+  }
+
+  const accepted = requests.filter(r => r.status === "accepted");
+
+  $("friendsList").innerHTML = "";
+
+  if (!accepted.length) {
+    $("friendsList").textContent = "No friends yet. Find someone!";
+  }
+
+  for (const request of accepted) {
+    const friendId = request.sender_id === user.id ?
+      request.receiver_id : request.sender_id;
+
+    const { data: friend } = await db
+      .from("profiles")
+      .select("username,display_name")
+      .eq("id", friendId)
+      .single();
+
+    if (!friend) continue;
+
+    const div = document.createElement("div");
+    div.className = "result";
+    div.textContent =
+      friend.display_name + " · @" + friend.username;
+
+    $("friendsList").appendChild(div);
+  }
+}
+
+async function respondRequest(id, status) {
+  const { error } = await db
+    .from("friend_requests")
+    .update({ status })
+    .eq("id", id);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  loadFriends();
+}
+
+// ===================================
+// UPLOAD PHOTOS AND VIDEOS
+// ===================================
+
+$("uploadBtn").addEventListener("click", async () => {
+  const file = $("mediaFile").files[0];
+  const caption = $("caption").value.trim();
+
+  if (!file) {
+    return message("uploadMessage", "Choose a photo or video first.");
+  }
+
+  if (!file.type.startsWith("image/") &&
+      !file.type.startsWith("video/")) {
+    return message("uploadMessage", "Choose an image or video.");
+  }
+
+  $("uploadBtn").disabled = true;
+  message("uploadMessage", "Uploading your moment...");
+
+  try {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = user.id + "/" + crypto.randomUUID() + "-" + safeName;
+
+    const { error: uploadError } = await db.storage
+      .from("moments-media")
+      .upload(path, file);
+
+    if (uploadError) throw uploadError;
+
+    const { error: postError } = await db.from("posts").insert({
+      user_id: user.id,
+      caption,
+      media_path: path,
+      media_type: file.type.startsWith("video/") ?
+        "video" : "image"
+    });
+
+    if (postError) throw postError;
+
+    $("mediaFile").value = "";
+    $("caption").value = "";
+
+    message("uploadMessage", "Your moment has been shared!");
+    showPage("feed");
+
+  } catch (error) {
+    message("uploadMessage", error.message);
+  } finally {
+    $("uploadBtn").disabled = false;
+  }
+});
+
+// ===================================
+// PRIVATE FRIENDS FEED
+// ===================================
+
+async function loadFeed() {
+  $("feedList").textContent = "Loading moments...";
+
+  const { data: posts, error } = await db
+    .from("posts")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    $("feedList").textContent = error.message;
+    return;
+  }
+
+  $("feedList").innerHTML = "";
+
+  if (!posts.length) {
+    $("feedList").innerHTML =
+      '<div class="card">No moments yet. Add friends and share your first memory!</div>';
+    return;
+  }
+
+  for (const post of posts) {
+    const { data: author } = await db
+      .from("profiles")
+      .select("username,display_name")
+      .eq("id", post.user_id)
+      .single();
+
+    let mediaHTML = "";
+
+    if (post.media_path) {
+      const { data: signed, error: mediaError } = await db.storage
+        .from("moments-media")
+        .createSignedUrl(post.media_path, 3600);
+
+      if (signed?.signedUrl && !mediaError) {
+        const url = escapeHTML(signed.signedUrl);
+
+        mediaHTML = post.media_type === "video" ?
+          `<video controls playsinline preload="metadata" src="${url}"></video>` :
+          `<img loading="lazy" src="${url}" alt="Shared moment">`;
+      } else {
+        mediaHTML = '<div class="post-info muted">Media unavailable.</div>';
+      }
+    }
+
+    const card = document.createElement("article");
+    card.className = "card post";
+
+    card.innerHTML = `
+      <div class="post-info">
+        <strong>${escapeHTML(author?.display_name || "User")}</strong>
+        <small> · @${escapeHTML(author?.username || "user")}</small>
+        <p>${escapeHTML(post.caption)}</p>
+        <small>${new Date(post.created_at).toLocaleString()}</small>
+      </div>
+      ${mediaHTML}
+    `;
+
+    $("feedList").appendChild(card);
+  }
+}
+
+// ===================================
+// INITIALIZE
+// ===================================
+
+checkSession();
+
+</script>
+</body>
+</html>
