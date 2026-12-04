@@ -1,0 +1,253 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Media Website</title>
+
+<style>
+body {
+  background: #111;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+  padding: 25px;
+}
+
+h1 { color: white; }
+
+input {
+  padding: 12px;
+  margin: 10px;
+  border-radius: 8px;
+  max-width: 90%;
+}
+
+button {
+  background: #2979ff;
+  color: white;
+  border: none;
+  padding: 13px 22px;
+  margin: 10px;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+video, img {
+  width: 95%;
+  max-width: 750px;
+  margin-top: 20px;
+  border-radius: 12px;
+}
+
+#status { color: #4caf50; }
+</style>
+</head>
+
+<body>
+
+<h1>My Media Website</h1>
+
+<h2>Upload Video</h2>
+<input type="text" id="videoTitleInput" placeholder="Video title">
+<br>
+<input type="file" id="videoInput" accept="video/*">
+<br>
+<h2 id="videoTitle">My Video</h2>
+<video id="videoPlayer" controls></video>
+
+<hr>
+
+<h2>Upload Photo</h2>
+<input type="text" id="photoTitleInput" placeholder="Photo title">
+<br>
+<input type="file" id="photoInput" accept="image/*">
+<br>
+<h2 id="photoTitle">My Photo</h2>
+<img id="photoDisplay" style="display:none">
+
+<br>
+
+<button onclick="saveChanges()">Save Changes</button>
+<button onclick="deleteVideo()">Delete Video</button>
+<button onclick="deletePhoto()">Delete Photo</button>
+
+<p id="status">Choose a photo or video to get started!</p>
+
+<script>
+const videoInput = document.getElementById("videoInput");
+const photoInput = document.getElementById("photoInput");
+const videoPlayer = document.getElementById("videoPlayer");
+const photoDisplay = document.getElementById("photoDisplay");
+const statusText = document.getElementById("status");
+
+let db;
+let selectedVideo = null;
+let selectedPhoto = null;
+let videoURL = null;
+let photoURL = null;
+
+const request = indexedDB.open("MyMediaWebsite", 1);
+
+request.onupgradeneeded = function(e) {
+  db = e.target.result;
+  db.createObjectStore("media");
+};
+
+request.onsuccess = function(e) {
+  db = e.target.result;
+  loadSaved();
+};
+
+request.onerror = function() {
+  statusText.textContent = "Database error!";
+};
+
+videoInput.onchange = function() {
+  selectedVideo = this.files[0];
+
+  if (selectedVideo) {
+    if (videoURL) URL.revokeObjectURL(videoURL);
+    videoURL = URL.createObjectURL(selectedVideo);
+    videoPlayer.src = videoURL;
+    statusText.textContent = "Video selected!";
+  }
+};
+
+photoInput.onchange = function() {
+  selectedPhoto = this.files[0];
+
+  if (selectedPhoto) {
+    if (photoURL) URL.revokeObjectURL(photoURL);
+    photoURL = URL.createObjectURL(selectedPhoto);
+    photoDisplay.src = photoURL;
+    photoDisplay.style.display = "block";
+    statusText.textContent = "Photo selected!";
+  }
+};
+
+function saveChanges() {
+  if (!db) {
+    statusText.textContent = "Database is loading!";
+    return;
+  }
+
+  const tx = db.transaction("media", "readwrite");
+  const store = tx.objectStore("media");
+
+  if (selectedVideo) store.put(selectedVideo, "video");
+  if (selectedPhoto) store.put(selectedPhoto, "photo");
+
+  store.put(
+    document.getElementById("videoTitleInput").value || "My Video",
+    "videoTitle"
+  );
+
+  store.put(
+    document.getElementById("photoTitleInput").value || "My Photo",
+    "photoTitle"
+  );
+
+  tx.oncomplete = function() {
+    selectedVideo = null;
+    selectedPhoto = null;
+    statusText.textContent = "Changes saved successfully!";
+  };
+
+  tx.onerror = function() {
+    statusText.textContent = "Couldn't save changes!";
+  };
+}
+
+function loadSaved() {
+  const tx = db.transaction("media", "readonly");
+  const store = tx.objectStore("media");
+
+  store.get("video").onsuccess = function(e) {
+    if (e.target.result) {
+      if (videoURL) URL.revokeObjectURL(videoURL);
+      videoURL = URL.createObjectURL(e.target.result);
+      videoPlayer.src = videoURL;
+    }
+  };
+
+  store.get("photo").onsuccess = function(e) {
+    if (e.target.result) {
+      if (photoURL) URL.revokeObjectURL(photoURL);
+      photoURL = URL.createObjectURL(e.target.result);
+      photoDisplay.src = photoURL;
+      photoDisplay.style.display = "block";
+    }
+  };
+
+  store.get("videoTitle").onsuccess = function(e) {
+    if (e.target.result) {
+      document.getElementById("videoTitleInput").value = e.target.result;
+      document.getElementById("videoTitle").textContent = e.target.result;
+    }
+  };
+
+  store.get("photoTitle").onsuccess = function(e) {
+    if (e.target.result) {
+      document.getElementById("photoTitleInput").value = e.target.result;
+      document.getElementById("photoTitle").textContent = e.target.result;
+    }
+  };
+}
+
+document.getElementById("videoTitleInput").oninput = function() {
+  document.getElementById("videoTitle").textContent =
+    this.value || "My Video";
+};
+
+document.getElementById("photoTitleInput").oninput = function() {
+  document.getElementById("photoTitle").textContent =
+    this.value || "My Photo";
+};
+
+function deleteVideo() {
+  removeMedia("video", "videoTitle", videoPlayer);
+}
+
+function deletePhoto() {
+  removeMedia("photo", "photoTitle", photoDisplay);
+}
+
+function removeMedia(fileKey, titleKey, element) {
+  if (!db) return;
+
+  const tx = db.transaction("media", "readwrite");
+  const store = tx.objectStore("media");
+
+  store.delete(fileKey);
+  store.delete(titleKey);
+
+  tx.oncomplete = function() {
+    element.removeAttribute("src");
+    if (element.tagName === "VIDEO") element.load();
+    else element.style.display = "none";
+
+    if (fileKey === "video") {
+      if (videoURL) URL.revokeObjectURL(videoURL);
+      videoURL = null;
+      selectedVideo = null;
+      document.getElementById("videoTitleInput").value = "";
+      document.getElementById("videoTitle").textContent = "My Video";
+      videoInput.value = "";
+    } else {
+      if (photoURL) URL.revokeObjectURL(photoURL);
+      photoURL = null;
+      selectedPhoto = null;
+      document.getElementById("photoTitleInput").value = "";
+      document.getElementById("photoTitle").textContent = "My Photo";
+      photoInput.value = "";
+    }
+
+    statusText.textContent = "Deleted successfully!";
+  };
+}
+</script>
+
+</body>
+</html>
